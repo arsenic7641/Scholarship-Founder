@@ -256,9 +256,10 @@ footer { border-top: 1px solid var(--line); background: #faf6f4; }
 .profile-major-search input { width: 100%; min-width: 0; color: var(--ink); }
 .profile-major-options { max-height: 190px; overflow-y: auto; }
 .profile-catalog-results { container-type: inline-size; }
-.profile-program-list { border: 1px solid var(--line); border-radius: 13px; }
-.profile-program-row { padding: clamp(15px, 2.3vw, 27px); overflow-wrap: anywhere; }
-.profile-program-row + .profile-program-row { border-top: 1px solid var(--line); }
+.profile-program-list { display: grid; gap: 16px; }
+.profile-program-row { padding: clamp(16px, 2.3vw, 26px); background: white; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 10px #37141e0a; overflow-wrap: anywhere; transition: border-color .15s, box-shadow .15s; }
+.profile-program-row:hover { border-color: var(--gold); box-shadow: 0 6px 20px #37141e14; }
+.profile-program-row .program-degree-row { margin-bottom: 10px; }
 .profile-program-row h3 { font-size: clamp(17px, 1.5vw, 21px); font-weight: 700; color: var(--burgundy); }
 .profile-program-row > p { color: var(--muted); }
 .profile-result-count { margin-bottom: 10px; font-weight: 700; }
