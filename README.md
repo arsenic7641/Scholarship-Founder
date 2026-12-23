@@ -74,3 +74,40 @@ npm run build
 - `GET /api/universities` & `GET /api/universities/:id` — replaces `data/catalog.ts` & `data/university-profiles.ts`
 - `GET /api/scholarships` & `GET /api/notices` — replaces sample lists in `data/content.ts`
 - Optional Auth & Tracking (`POST /api/auth/*`, `/api/bookmarks`, `/api/community`) — optional accounts only; public endpoints remain unauthenticated.
+
+## Phase 2 draft · Public catalog integration
+
+The search page and the JSON endpoints use the same search logic. The server chooses one catalog for each request.
+
+- Keep `AALOKA_API_ORIGIN` unset to run the existing preview. The API labels this data `source: "preview"`, including any sample records.
+- To test with FastAPI V2, start it separately. Check `http://127.0.0.1:8000/health` and put `AALOKA_API_ORIGIN=http://127.0.0.1:8000` in the frontend's untracked `.env.local`. Restart Next.js. Use an HTTPS origin on a hosted preview. The origin excludes the `/api/v1` path.
+- In backend mode the server reads public V2 lists for universities, programs, admissions, scholarships and notices. An empty published catalog stays empty. Upstream errors produce a localized unavailable message and a generic HTTP 503 on the API. Neither case switches to preview records. No admin endpoints, cookies or tokens are forwarded.
+
+| Public GET | Response |
+| --- | --- |
+| `/api/search?city=wuhan&degree=master&language=english` | Exact and related groups, totals, available degrees and university IDs |
+| `/api/universities` | University cards and counts |
+| `/api/universities/hust` | School and programs by frontend slug |
+| `/api/scholarships` | Scholarship summaries and source links where available |
+| `/api/notices` | Notices with dates and sources where available |
+
+The search API accepts the parameters in the handoff table. Omit unused filters. Unknown, invalid or repeated values return 400. Other routes take no query parameters. The routes are public and read-only.
+
+### Pilot limits
+
+The pilot covers existing frontend slugs. School identity requires an exact English name and, when provided, the matching city. Slugs, profile links, emblems and translations still come from the frontend. The backend supplies the published records. Program evidence must specify 2027–2028 and a supported degree and teaching language. Admissions must match both university and program, have confirmed Myanmar eligibility, and be open or upcoming for that cycle. A tuition filter requires a consistent annual CNY fee across the program's offers. Mapping new universities, more intakes, accounts and community features remain separate work.
+
+The adapter reads V2 pages of 100 rows with a per-list cap of 10,000 rows and an eight-second timeout. For a larger catalog, move filtering and grouping into FastAPI before raising the cap.
+
+### Run locally
+
+Use Node.js 22 or 24. From the repository root run the following commands in PowerShell or a terminal.
+
+```sh
+npm ci
+npm run build
+npm run typecheck
+node --test tests/catalog.test.mjs
+```
+
+The test starts temporary loopback servers for preview and simulated V2 responses. To check against a running backend, run `npm run start` with the origin configured and compare `/search?city=wuhan&degree=master&language=english` with the corresponding API result. Test with a disposable database. Keep source workbooks, local databases and credentials outside this public repository.
