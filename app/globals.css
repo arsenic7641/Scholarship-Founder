@@ -332,7 +332,6 @@ footer { border-top: 1px solid var(--line); background: #faf6f4; }
 .info-card:hover,
 .profile-program-row:hover {
   transform: translateY(-6px);
-  border-color: var(--gold);
   box-shadow: 0 14px 30px #37141e1c;
 }
 
