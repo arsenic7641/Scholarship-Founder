@@ -7,7 +7,6 @@ import {
   Compass,
   FileText,
   GraduationCap,
-  Landmark,
   MapPin,
   Megaphone,
   ShieldCheck,
@@ -15,7 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { cities, degrees, tr, universities } from "../data/catalog";
+import { cities, tr, universities } from "../data/catalog";
 import { photoCreditsLabel } from "../data/catalog-photos";
 import { copy, guideItems, navigation, noticeItems, scholarshipItems } from "../data/content";
 import { isUniversityProfileId, universityProfileUrl, universityProfiles } from "../data/university-profiles";
@@ -23,14 +22,13 @@ import { catalogUrl, readLocale, type SearchParams } from "../lib/catalog-links"
 import { formatCatalogNumber } from "../lib/catalog-number";
 import {
   getCityUniversityCount,
-  getUniversityDegrees,
   type UniversityId,
 } from "../lib/search";
 import { CatalogPhoto } from "./catalog-photo";
 import { CatalogResults } from "./catalog-results";
 import { LanguagePicker } from "./language-picker";
 import { SearchPanel } from "./search-panel";
-import { UniversityEmblem } from "./university-emblem";
+import { UniversityCard } from "./university-card";
 
 const featuredCities = ["beijing", "shanghai", "wuhan", "hangzhou", "kunming"] as const satisfies readonly (keyof typeof cities)[];
 const featuredSchools = new Set<UniversityId>(["hust", "whu", "tsinghua", "fudan", "zhejiang", "yunnan"]);
@@ -83,7 +81,6 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
       href: profileId ? universityProfileUrl(profileId, locale) : catalogUrl(locale, { by: "university", university: id }),
       emblem: profile?.emblem,
       cropWordmark: profile?.cropWordmark,
-      degrees: getUniversityDegrees(id),
     };
   });
 
@@ -194,36 +191,7 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
                   {schools
                     .filter((school) => featuredSchools.has(school.id))
                     .map((school) => (
-                      <a className="university-card" key={school.id} href={school.href}>
-                        <CatalogPhoto id={school.id} sizes="(max-width: 800px) 50vw, 360px" />
-                        <span className="university-card-content">
-                          <span className="university-card-title">
-                            {school.emblem ? (
-                              <UniversityEmblem src={school.emblem} size={34} cropWordmark={school.cropWordmark} />
-                            ) : (
-                              <Landmark size={18} aria-hidden="true" />
-                            )}
-                            <strong>{universities[school.id].name[locale]}</strong>
-                          </span>
-                          <small>
-                            <MapPin size={14} />
-                            {school.city}
-                          </small>
-                          {school.degrees.length > 0 && (
-                            <span className="degree-pill-row">
-                              {school.degrees.map((deg) => (
-                                <span key={deg} className="degree-pill static">
-                                  {degrees[deg][locale]}
-                                </span>
-                              ))}
-                            </span>
-                          )}
-                          <span className="card-action">
-                            {copy.explore[locale]}
-                            <ArrowRight size={15} />
-                          </span>
-                        </span>
-                      </a>
+                      <UniversityCard key={school.id} universityId={school.id} locale={locale} />
                     ))}
                 </div>
               </Section>

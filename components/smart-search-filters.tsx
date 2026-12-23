@@ -104,7 +104,7 @@ export function SmartSearchFilters({
   }
   if (university && Object.hasOwn(universities, university)) {
     const school = universities[university as UniversityId];
-    const shortName = "acronym" in school ? school.acronym : school.name[locale];
+    const shortName = school.acronym;
     activeChips.push({
       key: "university",
       label: `${categoryLabels.university[locale]}: ${shortName}`,
@@ -199,10 +199,9 @@ export function SmartSearchFilters({
             <option value="">{copy.any[locale]}</option>
             {availableUniversityIds.map((id) => {
               const school = universities[id];
-              const acronym = "acronym" in school ? school.acronym : undefined;
               return (
                 <option key={id} value={id}>
-                  {school.name[locale]}{acronym ? ` (${acronym})` : ""}
+                  {school.name[locale]}{school.acronym ? ` (${school.acronym})` : ""}
                 </option>
               );
             })}

@@ -66,6 +66,26 @@ export const copy = {
   paidDescription: tr("ကိုယ်ပိုင်စရိတ်ဖြင့် တက်ရောက်နိုင်သော သင်တန်းများကို ရှာဖွေပါ။", "Browse programs with self-funded tuition pathways.", "查看可自费就读的课程与学费信息。"),
   latest: tr("နောက်ဆုံးရ ပညာသင်ဆုများ", "Latest scholarships", "最新奖学金"),
   explore: tr("ကြည့်ရန်", "Explore", "查看"),
+  viewDetails: tr("အသေးစိတ်ကြည့်ရန်", "View Details", "查看详情"),
+  listedPrograms: tr("ဖော်ပြထားသော သင်တန်းများ", "Listed program options", "收录专业数量"),
+  englishAvailable: tr("အင်္ဂလိပ်သင်တန်းရှိသည်", "English Available", "提供英文授课"),
+  updates2027: tr("2027 updates", "2027 updates", "2027 更新"),
+  admissionsOverview: tr("ဝင်ခွင့်အကျဉ်းချုပ်", "ADMISSIONS OVERVIEW", "招生概览"),
+  verifiedOverviewNote: tr(
+    "၂၀၂၇ နိုင်ငံတကာသင်တန်းစာရင်း အတည်ပြုထားပြီး ဘွဲ့အဆင့်နှင့် ဘာသာစကားအလိုက် စစ်ထုတ်ကြည့်ရှုနိုင်ပါသည်။",
+    "2027 international catalog verified. Check degree levels, teaching languages, and official sources.",
+    "已核实 2027 年国际招生目录，可按学位层次与授课语言筛选查看。",
+  ),
+  officialLinkOverviewNote: tr(
+    "သင်တန်းစာရင်းနှင့် ဝင်ခွင့်လိုအပ်ချက်များကို တက္ကသိုလ်၏ တရားဝင် ဝင်ခွင့်စာမျက်နှာတွင် ကြည့်ရှုပါ။",
+    "Check the official international admissions link for verified program lists and requirements.",
+    "请前往高校官方国际招生页面查看完整专业目录与申请条件。",
+  ),
+  sampleOverviewNote: tr(
+    "စမ်းသပ်ပြသရန် နမူနာသင်တန်းများ ဖော်ပြထားပါသည်။ လျှောက်ထားမီ တရားဝင်ဝက်ဘ်ဆိုက်တွင် အတည်ပြုပါ။",
+    "Sample preview programs listed. Confirm latest entry requirements on the official university site.",
+    "当前为示例预览课程，申请前请前往大学官网核实最新招生要求。",
+  ),
   allPrograms: tr("သင်တန်းအားလုံး ကြည့်ရန်", "Browse programs", "浏览课程"),
   open: tr(
     "အကောင့်မလိုဘဲ ပညာရေးအချက်အလက်အားလုံးကို အခမဲ့ ကြည့်ရှုနိုင်ပါသည်။ ကိုယ်ပိုင်မှတ်တမ်းနှင့် သုတေသနချိတ်ဆက်မှုအတွက်သာ အကောင့်ဖွင့်ရန် ရွေးချယ်နိုင်ပါသည်။",

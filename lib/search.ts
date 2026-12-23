@@ -143,6 +143,29 @@ export function getUniversityProgramCount(id: UniversityId): number {
   return (catalog.get(id) ?? []).length;
 }
 
+export type UniversityCardMeta = {
+  programCount: number;
+  degrees: DegreeId[];
+  hasEnglish: boolean;
+  hasChinese: boolean;
+  hasVerified2027: boolean;
+  hasScholarship: boolean;
+  hasSelfFunded: boolean;
+};
+
+export function getUniversityCardMeta(id: UniversityId): UniversityCardMeta {
+  const entries = catalog.get(id) ?? [];
+  return {
+    programCount: entries.length,
+    degrees: getUniversityDegrees(id),
+    hasEnglish: entries.some((program) => program.language === "english"),
+    hasChinese: entries.some((program) => program.language === "chinese"),
+    hasVerified2027: entries.some((program) => !program.sample && program.year === 2027),
+    hasScholarship: entries.some((program) => Boolean(program.scholarship)),
+    hasSelfFunded: entries.some((program) => Boolean(program.selfFunded)),
+  };
+}
+
 export function getCityUniversityCount(city: CityId): number {
   return universityIds.filter((id) => universities[id].city === city).length;
 }

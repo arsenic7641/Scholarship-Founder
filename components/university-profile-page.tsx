@@ -1,15 +1,20 @@
 "use client";
 
-import { ArrowLeft, ArrowUpRight, GraduationCap, Landmark, MapPin, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, GraduationCap, MapPin, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cities, degrees, teachingLanguages, tr, universities, type Language } from "../data/catalog";
+import { cityRegions, degrees, teachingLanguages, tr, universities, type Language, type University, type UniversityTier } from "../data/catalog";
 import { copy } from "../data/content";
 import { universityProfiles, type ProfileProgram, type UniversityProfileId } from "../data/university-profiles";
 import { catalogUrl, matchesSearch, normalizeSearch } from "../lib/catalog-links";
 import { formatCatalogNumber } from "../lib/catalog-number";
 import type { DegreeId } from "../lib/search";
-import { CatalogPhoto } from "./catalog-photo";
-import { UniversityEmblem } from "./university-emblem";
+import { UniversityLogoBox } from "./university-card";
+
+const tierLabels: Record<UniversityTier, { label: string; className: string }> = {
+  "985": { label: "Project 985", className: "uni-tag tier-985" },
+  "211": { label: "Project 211", className: "uni-tag tier-211" },
+  "double-first-class": { label: "Double First-Class", className: "uni-tag tier-dfc" },
+};
 
 const fields = ["degree", "year", "language", "category", "major"] as const;
 const degreeOrder: DegreeId[] = ["bachelor", "master", "doctorate"];
@@ -49,7 +54,7 @@ function valueFor(program: ProfileProgram, field: typeof fields[number]) {
 }
 
 export function UniversityProfilePage({ id, initialSearch }: { id: UniversityProfileId; initialSearch: string }) {
-  const university = universities[id];
+  const university: University = universities[id];
   const profile = universityProfiles[id];
   const [search, setSearch] = useState(initialSearch);
   const [majorSearch, setMajorSearch] = useState("");
@@ -59,7 +64,7 @@ export function UniversityProfilePage({ id, initialSearch }: { id: UniversityPro
   const fromSearch = params.get("fromSearch") ?? "";
   const catalogLanguage = locale === "zh" ? "zh" : "en";
   const name = university.name[catalogLanguage];
-  const city = cities[university.city][locale];
+  const location = cityRegions[university.city][locale];
 
   const availableDegrees = degreeOrder.filter((deg) =>
     profile.programs.some((program) => program.degree === deg),
@@ -144,19 +149,24 @@ export function UniversityProfilePage({ id, initialSearch }: { id: UniversityPro
         </select>
       </div>
       <header className="profile-heading">
-        {profile.emblem ? (
-          <UniversityEmblem src={profile.emblem} size={72} cropWordmark={profile.cropWordmark} />
-        ) : (
-          <span className="icon-tile"><Landmark size={23} aria-hidden="true" /></span>
-        )}
-        <div>
-          <h1>{name} ({university.acronym})</h1>
-          <p>
-            <MapPin size={16} />
-            <a className="catalog-link" href={catalogUrl(locale, { by: "city", city: university.city })}>
-              {city}
+        <UniversityLogoBox universityId={id} size={74} />
+        <div className="profile-heading-info">
+          <h1>
+            {name}
+            {university.acronym ? ` (${university.acronym})` : ""}
+          </h1>
+          {locale !== "zh" && <p className="uni-card-zh">{university.name.zh}</p>}
+          <div className="uni-result-subrow">
+            <a className="catalog-link uni-inline-location" href={catalogUrl(locale, { by: "city", city: university.city })}>
+              <MapPin size={15} aria-hidden="true" />
+              {location}
             </a>
-          </p>
+            {university.tiers?.map((tier) => (
+              <span key={tier} className={tierLabels[tier].className}>
+                {tierLabels[tier].label}
+              </span>
+            ))}
+          </div>
           {availableDegrees.length > 0 && (
             <div className="degree-pill-row profile-degree-summary" aria-label={copy.availableDegrees[locale]}>
               <GraduationCap size={15} className="degree-pill-icon" aria-hidden="true" />
@@ -173,11 +183,12 @@ export function UniversityProfilePage({ id, initialSearch }: { id: UniversityPro
             </div>
           )}
         </div>
-        <a className="outline-button" href={university.website} target="_blank" rel="noreferrer">
-          {copy.universityWebsite[locale]}
-          <ArrowUpRight size={16} />
-        </a>
-        <CatalogPhoto id={id} sizes="(max-width: 720px) 100vw, 230px" />
+        {university.website && (
+          <a className="outline-button" href={university.website} target="_blank" rel="noreferrer">
+            {copy.universityWebsite[locale]}
+            <ArrowUpRight size={16} />
+          </a>
+        )}
       </header>
       <section aria-labelledby="profile-programs" className="profile-programs">
         <div className="profile-section-heading">

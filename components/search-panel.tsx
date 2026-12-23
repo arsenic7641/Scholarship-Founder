@@ -168,7 +168,7 @@ export function SearchPanel({
 
   const placeholderByTab: Record<StarterTab, string> = {
     all: copy.placeholder[locale],
-    city: tr("မြို့အမည် ရိုက်ရှာပါ (ဥပမာ - ဝူဟန်၊ ပေကျင်း)", "Type a city (e.g. Wuhan, Beijing)", "输入城市（如：武汉、北京）")[locale],
+    city: tr("မြို့အမည် ရိုက်ရှာပါ (ဥပမာ - Wuhan, Beijing)", "Type a city (e.g. Wuhan, Beijing)", "输入城市（如：武汉、北京）")[locale],
     university: tr("တက္ကသိုလ်အမည် ရိုက်ရှာပါ (ဥပမာ - HUST, WHU)", "Type a university (e.g. HUST, WHU)", "输入大学名称（如：华中科技大学）")[locale],
     major: tr("မေဂျာအမည် ရိုက်ရှာပါ (ဥပမာ - Computer Science)", "Type a major (e.g. Computer Science)", "输入专业名称（如：计算机科学）")[locale],
     degree: tr("ဘွဲ့အဆင့် ရိုက်ရှာပါ (ဥပမာ - Bachelor, Master)", "Type a degree (e.g. Bachelor, Master)", "输入学位（如：本科、硕士）")[locale],
@@ -398,7 +398,7 @@ export function SearchPanel({
           {activeTab === "university" &&
             quickSchools.map((school) => {
               const uni = universities[school.id];
-              const label = "acronym" in uni ? uni.acronym : uni.name[locale];
+              const label = uni.acronym;
               return (
                 <button
                   key={school.id}

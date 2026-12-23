@@ -1,21 +1,24 @@
-import { ArrowUpRight, GraduationCap, Landmark } from "lucide-react";
+import { ExternalLink, GraduationCap, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
-import { cities, degrees, tr, universities, type Language, type University } from "../data/catalog";
+import { cityRegions, degrees, tr, universities, type Language, type University, type UniversityTier } from "../data/catalog";
 import { copy } from "../data/content";
-import { isUniversityProfileId, universityProfileUrl, universityProfiles } from "../data/university-profiles";
+import { isUniversityProfileId, universityProfileUrl } from "../data/university-profiles";
 import { mergeCatalogUrl, serializeFilterParams, type SearchParams } from "../lib/catalog-links";
 import { formatCatalogNumber } from "../lib/catalog-number";
 import type { DegreeId, UniversityId } from "../lib/search";
-import { CatalogPhoto } from "./catalog-photo";
-import { UniversityEmblem } from "./university-emblem";
+import { UniversityCard, UniversityLogoBox } from "./university-card";
 
-const internationalAdmissions = tr("နိုင်ငံတကာ ဝင်ခွင့်အချက်အလက်", "International admissions", "国际学生招生");
 const officialCatalogNote = tr(
   "သင်တန်းစာရင်းနဲ့ လျှောက်ထားပုံကို ကျောင်းရဲ့ တရားဝင်စာမျက်နှာမှာ ကြည့်နိုင်ပါတယ်။",
   "See the university’s admissions site for its program list and application information.",
   "请查看学校官网的专业目录和申请信息。",
 );
-const viewPrograms = tr("သင်တန်းများ ကြည့်ရန်", "View programs", "查看专业目录");
+
+const tierLabels: Record<UniversityTier, { label: string; className: string }> = {
+  "985": { label: "Project 985", className: "uni-tag tier-985" },
+  "211": { label: "Project 211", className: "uni-tag tier-211" },
+  "double-first-class": { label: "Double First-Class", className: "uni-tag tier-dfc" },
+};
 
 export function UniversityResult({
   universityId,
@@ -34,10 +37,15 @@ export function UniversityResult({
   totalCatalogPrograms?: number;
   params?: SearchParams;
 }) {
+  // In directory grid view (no expanded programs below), render the full clean CSCA-style UniversityCard
+  if (!children && !detail) {
+    return <UniversityCard universityId={universityId} locale={locale} params={params} />;
+  }
+
   const university: University = universities[universityId];
   const profileId = isUniversityProfileId(universityId) ? universityId : undefined;
-  const profile = profileId ? universityProfiles[profileId] : undefined;
-  const city = cities[university.city][locale];
+  const location = cityRegions[university.city][locale];
+  const officialUrl = university.admissions ?? university.website;
   const fromSearch = serializeFilterParams(params);
   const forwardedDegree =
     params.degree === "bachelor" || params.degree === "master" || params.degree === "doctorate"
@@ -62,37 +70,43 @@ export function UniversityResult({
   return (
     <section className="university-result">
       <header className="university-result-header">
-        <CatalogPhoto id={universityId} sizes="(max-width: 540px) 100vw, 220px" />
-        {profile?.emblem ? (
-          <UniversityEmblem src={profile.emblem} size={52} cropWordmark={profile.cropWordmark} />
-        ) : (
-          <span className="icon-tile"><Landmark size={22} aria-hidden="true" /></span>
-        )}
+        <UniversityLogoBox universityId={universityId} size={58} />
         <div className="university-result-meta">
-          <h3>
-            {detail ? (
-              <>
-                {university.name[locale]}
-                {university.acronym && ` (${university.acronym})`}
-              </>
-            ) : (
-              <a className="catalog-link" href={schoolUrl}>
-                {university.name[locale]}
-                {university.acronym && ` (${university.acronym})`}
-              </a>
-            )}
-          </h3>
-          <p>
+          <div className="uni-result-title-block">
+            <h3>
+              {detail ? (
+                <>
+                  {university.name[locale]}
+                  {university.acronym && ` (${university.acronym})`}
+                </>
+              ) : (
+                <a className="catalog-link" href={schoolUrl}>
+                  {university.name[locale]}
+                  {university.acronym && ` (${university.acronym})`}
+                </a>
+              )}
+            </h3>
+            {locale !== "zh" && <p className="uni-card-zh">{university.name.zh}</p>}
+          </div>
+          <div className="uni-result-subrow">
             <a
-              className="catalog-link"
+              className="catalog-link uni-inline-location"
               href={mergeCatalogUrl(locale, params, { by: "city", city: university.city, university: undefined })}
             >
-              {city}
+              <MapPin size={14} aria-hidden="true" />
+              {location}
             </a>
             {totalCatalogPrograms > 0 && (
-              <> · {formatCatalogNumber(totalCatalogPrograms, locale)} {copy.programsUnit[locale]}</>
+              <span className="muted">
+                · {formatCatalogNumber(totalCatalogPrograms, locale)} {copy.programsUnit[locale]}
+              </span>
             )}
-          </p>
+            {university.tiers?.map((tier) => (
+              <span key={tier} className={tierLabels[tier].className}>
+                {tierLabels[tier].label}
+              </span>
+            ))}
+          </div>
           {universityDegrees.length > 0 && (
             <div className="degree-pill-row" aria-label={copy.availableDegrees[locale]}>
               <GraduationCap size={14} className="degree-pill-icon" aria-hidden="true" />
@@ -114,20 +128,21 @@ export function UniversityResult({
         </div>
         <div className="university-result-actions">
           {profileId && !detail && (
-            <a className="outline-button" href={schoolUrl}>
-              {viewPrograms[locale]}
+            <a className="uni-primary-cta compact" href={schoolUrl}>
+              {copy.viewDetails[locale]}
             </a>
           )}
-          {university.admissions ? (
-            <a className="outline-button" href={university.admissions} target="_blank" rel="noreferrer">
-              {internationalAdmissions[locale]} <ArrowUpRight size={16} />
+          {officialUrl && (
+            <a
+              className="uni-external-btn"
+              href={officialUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${university.name.en} — ${copy.universityWebsite[locale]}`}
+              title={copy.universityWebsite[locale]}
+            >
+              <ExternalLink size={17} aria-hidden="true" />
             </a>
-          ) : (
-            university.website && (
-              <a className="outline-button" href={university.website} target="_blank" rel="noreferrer">
-                {copy.universityWebsite[locale]} <ArrowUpRight size={16} />
-              </a>
-            )
           )}
         </div>
       </header>
