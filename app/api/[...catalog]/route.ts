@@ -19,7 +19,7 @@ function filters(query: URLSearchParams): SearchParams | null {
     const value = raw.trim();
     const values = choices.get(key);
     if (!value || value.length > 150 || (values && !values.includes(value)) ||
-        (key === "tuition" && !/^d{1,9}$/.test(value))) return null;
+        (key === "tuition" && !/^\d{1,9}$/.test(value))) return null;
     result[key] = value;
   }
   return result;
