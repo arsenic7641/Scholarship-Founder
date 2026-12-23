@@ -12,7 +12,7 @@ import { copy } from "../data/content";
 import { isUniversityProfileId, universityProfileUrl, universityProfiles } from "../data/university-profiles";
 import { catalogUrl, mergeCatalogUrl, serializeFilterParams, type SearchParams } from "../lib/catalog-links";
 import { formatCatalogNumber } from "../lib/catalog-number";
-import { getUniversityCardMeta, type UniversityId } from "../lib/search";
+import { getUniversityCardMeta, previewIndex, type SearchIndex, type UniversityId } from "../lib/search";
 import { UniversityEmblem } from "./university-emblem";
 
 const tierLabels: Record<UniversityTier, { label: string; className: string }> = {
@@ -47,6 +47,7 @@ export function UniversityLogoBox({
 }
 
 export function UniversityCard({
+  index,
   universityId,
   locale,
   params,
@@ -54,10 +55,11 @@ export function UniversityCard({
   universityId: UniversityId;
   locale: Language;
   params?: SearchParams;
+  index: SearchIndex;
 }) {
   const university: University = universities[universityId];
   const profileId = isUniversityProfileId(universityId) ? universityId : undefined;
-  const meta = getUniversityCardMeta(universityId);
+  const meta = getUniversityCardMeta(universityId, index);
   const location = cityRegions[university.city][locale];
   const officialUrl = university.admissions ?? university.website;
   const fromSearch = params ? serializeFilterParams(params) : "";
@@ -89,7 +91,7 @@ export function UniversityCard({
 
   const overviewText = meta.hasVerified2027
     ? copy.verifiedOverviewNote[locale]
-    : university.admissions
+    : university.admissions || index !== previewIndex
       ? copy.officialLinkOverviewNote[locale]
       : copy.sampleOverviewNote[locale];
 
@@ -115,9 +117,9 @@ export function UniversityCard({
       <div className="uni-card-tags">
         {meta.hasVerified2027 ? (
           <span className="uni-tag tag-verified">{copy.updates2027[locale]}</span>
-        ) : (
+        ) : index === previewIndex ? (
           <span className="uni-tag tag-sample">{copy.sample[locale]}</span>
-        )}
+        ) : null}
         {meta.hasEnglish && (
           <span className="uni-tag tag-english">
             <Globe2 size={12} aria-hidden="true" />
