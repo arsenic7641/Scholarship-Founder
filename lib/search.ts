@@ -54,7 +54,7 @@ export type SearchResultBundle = {
   availableUniversityIds: UniversityId[];
 };
 
-type RawCatalogProgram = Omit<CatalogProgram, "availableDegrees">;
+export type RawCatalogProgram = Omit<CatalogProgram, "availableDegrees">;
 
 const rawCatalog = new Map<UniversityId, RawCatalogProgram[]>(
   universityIds.map((id) => {
@@ -97,50 +97,58 @@ const rawCatalog = new Map<UniversityId, RawCatalogProgram[]>(
   }),
 );
 
-// Build normalized major -> available degrees per university
-const universityMajorDegrees = new Map<UniversityId, Map<string, DegreeId[]>>();
-const universityDegreeSet = new Map<UniversityId, DegreeId[]>();
+// Index only one data source at a time. Remote requests must never mutate preview data.
+export function buildSearchIndex(rawCatalog: ReadonlyMap<UniversityId, RawCatalogProgram[]>) {
+  const universityIds = [...rawCatalog.keys()];
+  const universityMajorDegrees = new Map<UniversityId, Map<string, DegreeId[]>>();
+  const universityDegreeSet = new Map<UniversityId, DegreeId[]>();
 
-const catalog = new Map<UniversityId, CatalogProgram[]>(
-  universityIds.map((id) => {
-    const rawList = rawCatalog.get(id) ?? [];
-    const perMajor = new Map<string, Set<DegreeId>>();
-    const perUniversity = new Set<DegreeId>();
+  const catalog = new Map<UniversityId, CatalogProgram[]>(
+    universityIds.map((id) => {
+      const rawList = rawCatalog.get(id) ?? [];
+      const perMajor = new Map<string, Set<DegreeId>>();
+      const perUniversity = new Set<DegreeId>();
 
-    for (const program of rawList) {
-      perUniversity.add(program.degree);
-      const key = normalizeSearch(program.name.en);
-      if (!perMajor.has(key)) perMajor.set(key, new Set());
-      perMajor.get(key)!.add(program.degree);
-    }
+      for (const program of rawList) {
+        perUniversity.add(program.degree);
+        const key = normalizeSearch(program.name.en);
+        if (!perMajor.has(key)) perMajor.set(key, new Set());
+        perMajor.get(key)!.add(program.degree);
+      }
 
-    const sortedPerMajor = new Map<string, DegreeId[]>();
-    for (const [key, set] of perMajor.entries()) {
-      sortedPerMajor.set(
-        key,
-        degreeOrder.filter((degree) => set.has(degree)),
+      const sortedPerMajor = new Map<string, DegreeId[]>();
+      for (const [key, set] of perMajor.entries()) {
+        sortedPerMajor.set(
+          key,
+          degreeOrder.filter((degree) => set.has(degree)),
+        );
+      }
+      universityMajorDegrees.set(id, sortedPerMajor);
+      universityDegreeSet.set(
+        id,
+        degreeOrder.filter((degree) => perUniversity.has(degree)),
       );
-    }
-    universityMajorDegrees.set(id, sortedPerMajor);
-    universityDegreeSet.set(
-      id,
-      degreeOrder.filter((degree) => perUniversity.has(degree)),
-    );
 
-    const enriched: CatalogProgram[] = rawList.map((program) => ({
-      ...program,
-      availableDegrees: sortedPerMajor.get(normalizeSearch(program.name.en)) ?? [program.degree],
-    }));
-    return [id, enriched] as const;
-  }),
-);
+      const enriched: CatalogProgram[] = rawList.map((program) => ({
+        ...program,
+        availableDegrees: sortedPerMajor.get(normalizeSearch(program.name.en)) ?? [program.degree],
+      }));
+      return [id, enriched] as const;
+    }),
+  );
+
+  return { universityIds, universityMajorDegrees, universityDegreeSet, catalog };
+}
+
+export type SearchIndex = ReturnType<typeof buildSearchIndex>;
+export const previewIndex = buildSearchIndex(rawCatalog);
 
 export function getUniversityDegrees(id: UniversityId): DegreeId[] {
-  return universityDegreeSet.get(id) ?? [];
+  return previewIndex.universityDegreeSet.get(id) ?? [];
 }
 
 export function getUniversityProgramCount(id: UniversityId): number {
-  return (catalog.get(id) ?? []).length;
+  return (previewIndex.catalog.get(id) ?? []).length;
 }
 
 export type UniversityCardMeta = {
@@ -153,11 +161,11 @@ export type UniversityCardMeta = {
   hasSelfFunded: boolean;
 };
 
-export function getUniversityCardMeta(id: UniversityId): UniversityCardMeta {
-  const entries = catalog.get(id) ?? [];
+export function getUniversityCardMeta(id: UniversityId, index = previewIndex): UniversityCardMeta {
+  const entries = index.catalog.get(id) ?? [];
   return {
     programCount: entries.length,
-    degrees: getUniversityDegrees(id),
+    degrees: index.universityDegreeSet.get(id) ?? [],
     hasEnglish: entries.some((program) => program.language === "english"),
     hasChinese: entries.some((program) => program.language === "chinese"),
     hasVerified2027: entries.some((program) => !program.sample && program.year === 2027),
@@ -166,12 +174,12 @@ export function getUniversityCardMeta(id: UniversityId): UniversityCardMeta {
   };
 }
 
-export function getCityUniversityCount(city: CityId): number {
-  return universityIds.filter((id) => universities[id].city === city).length;
+export function getCityUniversityCount(city: CityId, index = previewIndex): number {
+  return index.universityIds.filter((id) => universities[id].city === city).length;
 }
 
 export function getMajorDegreesAtUniversity(id: UniversityId, majorNameEn: string): DegreeId[] {
-  return universityMajorDegrees.get(id)?.get(normalizeSearch(majorNameEn)) ?? [];
+  return previewIndex.universityMajorDegrees.get(id)?.get(normalizeSearch(majorNameEn)) ?? [];
 }
 
 const degreeAliases: Record<DegreeId, string[]> = {
@@ -321,7 +329,8 @@ function programMatchesExactMajor(program: CatalogProgram, selectedMajor: Transl
   return Boolean(selectedMajor);
 }
 
-export function searchCatalogDetailed(params: SearchParams): SearchResultBundle {
+export function searchCatalogDetailed(params: SearchParams, index = previewIndex): SearchResultBundle {
+  const { catalog, universityIds, universityDegreeSet } = index;
   const query = normalizeSearch(typeof params.q === "string" ? params.q : "");
   const category = categories.find((key) => params.by === key);
   const matchingCities = Object.entries(cities)
@@ -376,7 +385,7 @@ export function searchCatalogDetailed(params: SearchParams): SearchResultBundle 
     if (category === "university" && query && !schoolMatches) continue;
 
     const allPrograms = catalog.get(id) ?? [];
-    const universityDegrees = getUniversityDegrees(id);
+    const universityDegrees = universityDegreeSet.get(id) ?? [];
     const exactSchool = !category && Boolean(query) && schoolNames.some((name) => normalizeSearch(name) === query);
     const schoolDirectory = (citySearch || exactSchool || directory || (Boolean(selectedCity) && !query)) && !hasProgramConstraints && !isMajorSearch;
 
