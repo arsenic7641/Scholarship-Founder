@@ -31,12 +31,14 @@ export function UniversityLogoBox({
   const university: University = universities[universityId];
   const profileId = isUniversityProfileId(universityId) ? universityId : undefined;
   const profile = profileId ? universityProfiles[profileId] : undefined;
+  const emblem = university.emblem ?? profile?.emblem;
+  const cropWordmark = university.cropWordmark ?? profile?.cropWordmark;
   const initials = university.acronym ?? university.name.en.slice(0, 3).toUpperCase();
 
   return (
     <span className="uni-logo-box" style={{ width: size, height: size }}>
-      {profile?.emblem ? (
-        <UniversityEmblem src={profile.emblem} size={size - 10} cropWordmark={profile.cropWordmark} />
+      {emblem ? (
+        <UniversityEmblem src={emblem} size={size - 10} cropWordmark={cropWordmark} />
       ) : (
         <span className="uni-monogram" aria-hidden="true">
           {initials}

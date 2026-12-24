@@ -4,6 +4,7 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
+  ChevronRight,
   Compass,
   FileText,
   GraduationCap,
@@ -24,6 +25,7 @@ import {
   getCityUniversityCount,
   type UniversityId,
 } from "../lib/search";
+import { navHref, routeWithLocale, type NavSectionId } from "../lib/site-routes";
 import { CatalogPhoto } from "./catalog-photo";
 import { CatalogResults } from "./catalog-results";
 import { LanguagePicker } from "./language-picker";
@@ -60,11 +62,16 @@ const guideIcons = {
   community: Users,
 } as const;
 
+const validFromNavs = new Set<NavSectionId>(["universities", "scholarships", "guidance", "resources", "community", "notices"]);
+
 export function Homepage({ searchParams = {}, showResults = false }: { searchParams?: SearchParams; showResults?: boolean }) {
   const locale = readLocale(searchParams.lang);
   const query = typeof searchParams.q === "string" ? searchParams.q.trim() : "";
-  const homepageLink = (id: string) =>
-    showResults ? `/${locale === "my" ? "" : `?lang=${locale}`}#${id}` : `#${id}`;
+  const fromParam = typeof searchParams.from === "string" && validFromNavs.has(searchParams.from as NavSectionId)
+    ? (searchParams.from as NavSectionId)
+    : undefined;
+  const activeNav: NavSectionId = showResults ? (fromParam ?? "universities") : "home";
+  const fromNavEntry = fromParam ? navigation.find(([id]) => id === fromParam) : undefined;
 
   const schools = (Object.keys(universities) as UniversityId[]).map((id) => {
     const university = universities[id];
@@ -79,8 +86,8 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
         : university.name[locale],
       city: cities[university.city][locale],
       href: profileId ? universityProfileUrl(profileId, locale) : catalogUrl(locale, { by: "university", university: id }),
-      emblem: profile?.emblem,
-      cropWordmark: profile?.cropWordmark,
+      emblem: university.emblem ?? profile?.emblem,
+      cropWordmark: ("cropWordmark" in university ? university.cropWordmark : undefined) ?? profile?.cropWordmark,
     };
   });
 
@@ -91,10 +98,15 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
       </a>
       <header className="site-header" id="home">
         <div className="shell header-inner">
-          <Brand href={homepageLink("home")} />
+          <Brand href={navHref("home", locale)} />
           <nav aria-label={navigation[0][1][locale]} className="main-nav">
             {navigation.map(([id, label]) => (
-              <a key={id} href={homepageLink(id)}>
+              <a
+                key={id}
+                href={navHref(id, locale)}
+                aria-current={activeNav === id ? "page" : undefined}
+                className={activeNav === id ? "nav-active" : undefined}
+              >
                 {label[locale]}
               </a>
             ))}
@@ -132,6 +144,19 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
           </section>
         )}
         <div className={showResults ? "shell university-results-page" : "shell"}>
+          {showResults && (
+            <nav className="page-breadcrumb search-page-breadcrumb" aria-label={tr("လမ်းကြောင်း", "Breadcrumb", "面包屑导航")[locale]}>
+              <a href={navHref("home", locale)}>{navigation[0][1][locale]}</a>
+              {fromNavEntry && (
+                <>
+                  <ChevronRight size={14} aria-hidden="true" />
+                  <a href={navHref(fromNavEntry[0], locale)}>{fromNavEntry[1][locale]}</a>
+                </>
+              )}
+              <ChevronRight size={14} aria-hidden="true" />
+              <span aria-current="page">{copy.results[locale]}</span>
+            </nav>
+          )}
           <SearchPanel
             locale={locale}
             query={query}
@@ -222,7 +247,7 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
                   id="scholarships"
                   title={copy.latest[locale]}
                   action={
-                    <a className="text-button" href={catalogUrl(locale, { scholarship: "true" })}>
+                    <a className="text-button" href={navHref("scholarships", locale)}>
                       {copy.explore[locale]} <ArrowRight size={15} />
                     </a>
                   }
@@ -245,7 +270,15 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
                   ))}
                 </Section>
 
-                <Section id="notices" title={navigation[6][1][locale]}>
+                <Section
+                  id="notices"
+                  title={navigation[6][1][locale]}
+                  action={
+                    <a className="text-button" href={navHref("notices", locale)}>
+                      {copy.explore[locale]} <ArrowRight size={15} />
+                    </a>
+                  }
+                >
                   {noticeItems.map(({ date, title, description }) => (
                     <article className="info-card update-card" key={title.en}>
                       <Megaphone size={20} className="accent-icon" />
@@ -261,14 +294,12 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
               </div>
 
               <div className="guide-grid">
-                {guideItems.map(({ id, badge, title, description, bullets, ctaHref, ctaLabel }) => {
+                {guideItems.map(({ id, badge, title, description, bullets, ctaLabel }) => {
                   const Icon = guideIcons[id as keyof typeof guideIcons] ?? BookOpen;
-                  const localizedCta =
-                    locale === "my"
-                      ? ctaHref
-                      : ctaHref.includes("?")
-                        ? `${ctaHref}&lang=${locale}`
-                        : `${ctaHref}?lang=${locale}`;
+                  const pageHref =
+                    id === "guidance" || id === "resources" || id === "community"
+                      ? navHref(id, locale)
+                      : routeWithLocale("/search", locale);
                   return (
                     <section id={id} className="info-card feature-card" key={id}>
                       <div className="feature-card-head">
@@ -285,7 +316,7 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
                           </li>
                         ))}
                       </ul>
-                      <a className="text-button" href={localizedCta}>
+                      <a className="text-button" href={pageHref}>
                         {ctaLabel[locale]} <ArrowRight size={15} />
                       </a>
                     </section>
@@ -299,16 +330,16 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
       <footer>
         <div className="shell footer-inner">
           <div className="footer-brand-col">
-            <Brand href={homepageLink("home")} />
+            <Brand href={navHref("home", locale)} />
             <p>{copy.open[locale]}</p>
           </div>
           <nav aria-label={tr("အောက်ခြေ လင့်ခ်များ", "Footer links", "页脚导航")[locale]}>
             {navigation.map(([id, label]) => (
-              <a key={id} href={homepageLink(id)}>
+              <a key={id} href={navHref(id, locale)}>
                 {label[locale]}
               </a>
             ))}
-            <a href={locale === "my" ? "/photo-credits" : `/photo-credits?lang=${locale}`}>
+            <a href={routeWithLocale("/photo-credits", locale)}>
               {photoCreditsLabel[locale]}
             </a>
           </nav>
