@@ -25,7 +25,7 @@ const degreeOrder: DegreeId[] = ["bachelor", "master", "doctorate"];
 
 export type CatalogProgram = Pick<
   ProfileProgram,
-  "degree" | "language" | "years" | "year" | "tuition" | "source" | "department" | "admissionTrack"
+  "degree" | "language" | "years" | "year" | "tuition" | "source" | "department" | "admissionTrack" | "category"
 > & {
   id: string;
   name: Translation;

@@ -36,12 +36,20 @@ function origin() {
 }
 
 // Only read the public V2 lists. Never forward user headers or let query input select an upstream.
-async function rows(base: string, resource: Resource, signal: AbortSignal) {
+function verified(row: Row) {
+  return row.verification_status === "verified" &&
+    (!("publication_status" in row) || row.publication_status === "published") &&
+    object(row.source) && Boolean(https(row.source.source_url));
+}
+
+async function rows(base: string, resource: Resource | "program-funding", signal: AbortSignal,
+                    params: Record<string, string> = {}) {
   const items: Row[] = [];
   let offset = 0;
   let total: number | undefined;
   do {
     const url = new URL("/api/v1/" + resource, base);
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
     url.searchParams.set("limit", String(pageSize));
     url.searchParams.set("offset", String(offset));
     if (resource === "admissions") url.searchParams.set("academic_cycle", cycle);
@@ -56,10 +64,8 @@ async function rows(base: string, resource: Resource, signal: AbortSignal) {
     }
     total = page.total;
     for (const row of page.items) {
-      if (!object(row) || !object(row.source)) throw new Error("Invalid record");
-      if (row.verification_status !== "verified") continue;
-      if ("publication_status" in row && row.publication_status !== "published") continue;
-      if (https(row.source.source_url)) items.push(row);
+      if (!object(row)) throw new Error("Invalid record");
+      if (resource === "program-funding" || verified(row)) items.push(row);
     }
     offset += page.items.length;
   } while (offset < total);
@@ -75,7 +81,7 @@ function names(row: Row, prefix: string) {
 }
 
 function degreeOf(value: unknown) {
-  switch (text(value).toLowerCase()) {
+  switch (text(value).toLowerCase().replaceAll("’", "'")) {
     case "bachelor": case "bachelor's": case "undergraduate": return "bachelor";
     case "master": case "master's": return "master";
     case "phd": case "doctoral": case "doctorate": return "doctorate";
@@ -103,6 +109,100 @@ function funding(offers: Row[]) {
   };
 }
 
+// Only public university details have labels for department IDs. Keep them scoped by school.
+async function readDepartments(base: string, school: string, signal: AbortSignal) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(school)) throw new Error("Invalid university ID");
+  const url = new URL("/api/v1/universities/" + encodeURIComponent(school), base);
+  const response = await fetch(url, { signal, redirect: "error", cache: "no-store" });
+  if (!response.ok) throw new Error("University unavailable");
+  const detail: unknown = await response.json();
+  if (!object(detail) || detail.university_id !== school || !verified(detail) ||
+      !Array.isArray(detail.departments)) throw new Error("Inconsistent university detail");
+  const labels = new Map<string, { en: string; zh: string }>();
+  for (const row of detail.departments) {
+    if (!object(row) || !verified(row) || row.university_id !== school) continue;
+    const id = text(row.department_id);
+    const label = names(row, "name");
+    if (id && label.en) labels.set(id, { en: label.en, zh: label.zh });
+  }
+  return labels;
+}
+
+type Route = { school: string; path: string; award: string; offers: Map<string, Row> };
+
+function eligibleRoutes(admissions: Row[], schools: Map<string, UniversityId>) {
+  const routes = new Map<string, Route>();
+  for (const offer of admissions) {
+    const id = text(offer.offer_id);
+    const school = text(offer.university_id);
+    const path = text(offer.pathway);
+    const award = text(offer.scholarship_id);
+    if (!id || !schools.has(school) || offer.academic_cycle !== cycle ||
+        offer.myanmar_eligibility !== "confirmed" ||
+        !["open", "upcoming"].includes(text(offer.lifecycle_status)) ||
+        !(path === "scholarship" && award || path === "self_funded" && !award)) continue;
+    const key = JSON.stringify([school, path, award]);
+    const route = routes.get(key) ?? { school, path, award, offers: new Map<string, Row>() };
+    if (route.offers.has(id)) throw new Error("Duplicate offer");
+    route.offers.set(id, offer);
+    routes.set(key, route);
+  }
+  return [...routes.values()];
+}
+
+// Ask FastAPI for the final matches, including direct offers. A program exclusion
+// can suppress a direct offer, and a shared offer alone never proves eligibility.
+async function readMatches(base: string, route: Route, signal: AbortSignal) {
+  const params: Record<string, string> = {
+    university_id: route.school, academic_cycle: cycle, pathway: route.path,
+  };
+  if (route.award) params.scholarship_id = route.award;
+  const matches = await rows(base, "program-funding", signal, params);
+  const resolved = new Map<string, Row[]>();
+  for (const row of matches) {
+    const program = text(row.program_id);
+    const direct = row.match === "direct";
+    if (!program || !Array.isArray(row.offer_ids) || !row.offer_ids.length ||
+        !["direct", "university", "degree", "program"].includes(text(row.match)) ||
+        (!direct && (!Array.isArray(row.rule_source_urls) || !row.rule_source_urls.length ||
+                     !row.rule_source_urls.every((s) => Boolean(https(s)))))) continue;
+    const list: Row[] = [];
+    for (const oid of row.offer_ids) {
+      const offer = route.offers.get(text(oid));
+      if (offer && text(offer.program_id) === (direct ? program : "")) list.push(offer);
+    }
+    if (list.length) resolved.set(program, list);
+  }
+  return resolved;
+}
+
+// Share the catalog timeout and limit the number of simultaneous follow-up calls.
+async function lookups(base: string, schools: Map<string, UniversityId>, programs: Row[],
+                       admissions: Row[], signal: AbortSignal) {
+  const departments = new Map<string, Awaited<ReturnType<typeof readDepartments>>>();
+  const offers = new Map<string, Row[]>();
+  const jobs: Array<() => Promise<void>> = [];
+  const needed = new Set(programs.filter((p) => text(p.department_id)).map((p) => text(p.university_id)));
+  for (const school of needed) {
+    if (!schools.has(school)) continue;
+    jobs.push(async () => {
+      departments.set(school, await readDepartments(base, school, signal));
+    });
+  }
+  for (const route of eligibleRoutes(admissions, schools)) {
+    jobs.push(async () => {
+      const matches = await readMatches(base, route, signal);
+      for (const [id, list] of matches) offers.set(id, [...(offers.get(id) ?? []), ...list]);
+    });
+  }
+  let cursor = 0;
+  async function worker() {
+    while (cursor < jobs.length) await jobs[cursor++]();
+  }
+  await Promise.all(Array.from({ length: Math.min(jobs.length, 4) }, worker));
+  return { departments, offers };
+}
+
 export async function loadCatalog() {
   const base = origin();
   if (!base) return { source: "preview" as const, index: previewIndex };
@@ -123,16 +223,7 @@ export async function loadCatalog() {
     catalog.set(slug, []);
   }
 
-  const offers = new Map<string, Row[]>();
-  for (const row of admissions) {
-    const id = text(row.program_id);
-    if (!id || (row.pathway !== "scholarship" && row.pathway !== "self_funded") ||
-        row.academic_cycle !== cycle || row.myanmar_eligibility !== "confirmed" ||
-        !["open", "upcoming"].includes(text(row.lifecycle_status))) continue;
-    const list = offers.get(id) ?? [];
-    list.push(row);
-    offers.set(id, list);
-  }
+  const { departments, offers } = await lookups(base, schoolIds, programs, admissions, signal);
 
   const seen = new Set<string>();
   for (const row of programs) {
@@ -150,6 +241,8 @@ export async function loadCatalog() {
     const duration = Number(row.duration_years);
     catalog.get(slug)!.push({
       id, degree, language, name, source, year: 2027, intake: "2027", sample: false,
+      department: departments.get(text(row.university_id))?.get(text(row.department_id)),
+      category: text(row.discipline).toLowerCase() === "medicine" ? "medical" : undefined,
       years: Number.isFinite(duration) && duration > 0 ? duration : undefined,
       ...funding((offers.get(id) ?? []).filter((o) => o.university_id === row.university_id)),
     });
