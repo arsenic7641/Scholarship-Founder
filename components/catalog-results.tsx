@@ -18,6 +18,7 @@ import {
   type CityId,
   type MajorId,
   type SearchGroup,
+  type SearchIndex,
 } from "../lib/search";
 import { SmartSearchFilters } from "./smart-search-filters";
 import { UniversityResult } from "./university-result";
@@ -35,6 +36,7 @@ function renderGroups(
   locale: Language,
   params: SearchParams,
   fromSearch: string,
+  index: SearchIndex,
 ) {
   const totalPrograms = groups.reduce((sum, g) => sum + g.programs.length, 0);
 
@@ -44,6 +46,7 @@ function renderGroups(
         <UniversityResult
           key={id}
           universityId={id}
+          index={index}
           locale={locale}
           detail={params.university === id}
           universityDegrees={universityDegrees}
@@ -168,6 +171,7 @@ function renderGroups(
 }
 
 export function CatalogResults({
+  index,
   locale,
   params,
   query,
@@ -175,8 +179,9 @@ export function CatalogResults({
   locale: Language;
   params: SearchParams;
   query: string;
+  index: SearchIndex;
 }) {
-  const bundle = searchCatalogDetailed(params);
+  const bundle = searchCatalogDetailed(params, index);
   const {
     exactGroups,
     relatedGroups,
@@ -246,7 +251,7 @@ export function CatalogResults({
           </div>
         ) : (
           <>
-            {exactGroups.length > 0 && renderGroups(exactGroups, locale, params, fromSearch)}
+            {exactGroups.length > 0 && renderGroups(exactGroups, locale, params, fromSearch, index)}
 
             {isMajorSearch && exactGroups.length === 0 && relatedGroups.length > 0 && (
               <div className="empty-results-card">
@@ -275,7 +280,7 @@ export function CatalogResults({
                     </p>
                   </div>
                 </div>
-                {renderGroups(relatedGroups, locale, params, fromSearch)}
+                {renderGroups(relatedGroups, locale, params, fromSearch, index)}
               </section>
             )}
           </>

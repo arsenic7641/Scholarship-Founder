@@ -17,7 +17,9 @@ import {
 import type { ReactNode } from "react";
 import { cities, tr, universities } from "../data/catalog";
 import { photoCreditsLabel } from "../data/catalog-photos";
-import { copy, guideItems, navigation, noticeItems, scholarshipItems } from "../data/content";
+import { copy, guideItems, navigation } from "../data/content";
+import { loadCatalog, loadNotices, loadScholarships } from "../lib/aaloka";
+import { CatalogUnavailable } from "./catalog-unavailable";
 import { isUniversityProfileId, universityProfileUrl, universityProfiles } from "../data/university-profiles";
 import { catalogUrl, readLocale, type SearchParams } from "../lib/catalog-links";
 import { formatCatalogNumber } from "../lib/catalog-number";
@@ -64,7 +66,7 @@ const guideIcons = {
 
 const validFromNavs = new Set<NavSectionId>(["universities", "scholarships", "guidance", "resources", "community", "notices"]);
 
-export function Homepage({ searchParams = {}, showResults = false }: { searchParams?: SearchParams; showResults?: boolean }) {
+export async function Homepage({ searchParams = {}, showResults = false }: { searchParams?: SearchParams; showResults?: boolean }) {
   const locale = readLocale(searchParams.lang);
   const query = typeof searchParams.q === "string" ? searchParams.q.trim() : "";
   const fromParam = typeof searchParams.from === "string" && validFromNavs.has(searchParams.from as NavSectionId)
@@ -73,7 +75,13 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
   const activeNav: NavSectionId = showResults ? (fromParam ?? "universities") : "home";
   const fromNavEntry = fromParam ? navigation.find(([id]) => id === fromParam) : undefined;
 
-  const schools = (Object.keys(universities) as UniversityId[]).map((id) => {
+  const result = await Promise.all([
+    loadCatalog(), showResults ? [] : loadScholarships(), showResults ? [] : loadNotices(),
+  ]).catch(() => null);
+  if (!result) return <CatalogUnavailable locale={locale} />;
+  const [{ index, source }, scholarshipItems, noticeItems] = result;
+  const pending = tr("ထုတ်ပြန်ထားတဲ့ အချက်အလက် မရှိသေးပါဘူး။", "No published entries yet.", "暂无已发布的信息。")[locale];
+  const schools = index.universityIds.map((id) => {
     const university = universities[id];
     const profileId = isUniversityProfileId(id) ? id : undefined;
     const profile = profileId ? universityProfiles[profileId] : undefined;
@@ -91,6 +99,7 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
     };
   });
 
+  const featured = schools.filter((school) => featuredSchools.has(school.id));
   return (
     <>
       <a className="skip-link" href="#main">
@@ -165,7 +174,7 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
             showQuickFiltersToggle={!showResults}
           />
           {showResults ? (
-            <CatalogResults locale={locale} params={searchParams} query={query} />
+            <CatalogResults index={index} locale={locale} params={searchParams} query={query} />
           ) : (
             <>
               <Section
@@ -177,9 +186,11 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
                   </a>
                 }
               >
+                {!schools.length && <p className="muted">{pending}</p>}
                 <div className="city-grid">
                   {featuredCities.map((city) => {
-                    const count = getCityUniversityCount(city);
+                    const count = getCityUniversityCount(city, index);
+                    if (!count) return null;
                     return (
                       <a
                         className="browse-card city-card"
@@ -212,12 +223,11 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
                   </a>
                 }
               >
+                {!featured.length && <p className="muted">{pending}</p>}
                 <div className="three-grid">
-                  {schools
-                    .filter((school) => featuredSchools.has(school.id))
-                    .map((school) => (
-                      <UniversityCard key={school.id} universityId={school.id} locale={locale} />
-                    ))}
+                  {featured.map((school) => (
+                    <UniversityCard index={index} key={school.id} universityId={school.id} locale={locale} />
+                  ))}
                 </div>
               </Section>
 
@@ -252,8 +262,9 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
                     </a>
                   }
                 >
-                  {scholarshipItems.map(({ target, tag, sample, title, description }) => (
-                    <article className="info-card update-card" key={target}>
+                  {!scholarshipItems.length && <p className="muted">{pending}</p>}
+                  {scholarshipItems.map(({ id, target, url, tag, sample, title, description }) => (
+                    <article className="info-card update-card" key={id}>
                       <Award size={20} className="accent-icon" />
                       <div>
                         <span className={sample ? "badge" : "badge verified"}>{tag[locale]}</span>
@@ -261,7 +272,7 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
                         <p>{description[locale]}</p>
                         <a
                           className="text-button"
-                          href={catalogUrl(locale, { by: "university", university: target, scholarship: "true" })}
+                          href={url ?? catalogUrl(locale, { by: "university", university: target ?? "", scholarship: "true" })}
                         >
                           {copy.explore[locale]} <ArrowRight size={15} />
                         </a>
@@ -279,17 +290,18 @@ export function Homepage({ searchParams = {}, showResults = false }: { searchPar
                     </a>
                   }
                 >
-                  {noticeItems.map(({ date, title, description }) => (
-                    <article className="info-card update-card" key={title.en}>
+                  {!noticeItems.length && <p className="muted">{pending}</p>}
+                  {noticeItems.map(({ id, date, title, description, url }) => (
+                    <article className="info-card update-card" key={id}>
                       <Megaphone size={20} className="accent-icon" />
                       <div>
                         <span className="badge">{date[locale]}</span>
-                        <h3>{title[locale]}</h3>
+                        <h3>{url ? <a href={url}>{title[locale]}</a> : title[locale]}</h3>
                         <p>{description[locale]}</p>
                       </div>
                     </article>
                   ))}
-                  <p className="sample-banner">{copy.sampleNote[locale]}</p>
+                  {source === "preview" && <p className="sample-banner">{copy.sampleNote[locale]}</p>}
                 </Section>
               </div>
 

@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { loadCatalog } from "../../../lib/aaloka";
+import { readLocale } from "../../../lib/catalog-links";
+import { CatalogUnavailable } from "../../../components/catalog-unavailable";
 import { UniversityProfilePage } from "../../../components/university-profile-page";
 import { isUniversityProfileId } from "../../../data/university-profiles";
 
@@ -17,5 +20,15 @@ export default async function Page({
     if (typeof value === "string") initialSearch.set(key, value);
   }
 
-  return <UniversityProfilePage id={id} initialSearch={initialSearch.toString()} />;
+  const data = await loadCatalog().catch(() => null);
+  if (!data) return <CatalogUnavailable locale={readLocale(initialSearch.get("lang") ?? undefined)} />;
+  const programs = data.index.catalog.get(id);
+  if (!programs) notFound();
+  return (
+    <UniversityProfilePage
+      id={id}
+      initialSearch={initialSearch.toString()}
+      publishedPrograms={data.source === "backend" ? programs : undefined}
+    />
+  );
 }

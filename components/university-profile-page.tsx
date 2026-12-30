@@ -53,9 +53,15 @@ function valueFor(program: ProfileProgram, field: typeof fields[number]) {
   return String(program[field]);
 }
 
-export function UniversityProfilePage({ id, initialSearch }: { id: UniversityProfileId; initialSearch: string }) {
+export function UniversityProfilePage({ id, initialSearch, publishedPrograms }: {
+  id: UniversityProfileId;
+  initialSearch: string;
+  publishedPrograms?: ProfileProgram[];
+}) {
   const university: University = universities[id];
-  const profile = universityProfiles[id];
+  const profile = publishedPrograms
+    ? { ...universityProfiles[id], programs: publishedPrograms, coverage: undefined }
+    : universityProfiles[id];
   const [search, setSearch] = useState(initialSearch);
   const [majorSearch, setMajorSearch] = useState("");
   const params = new URLSearchParams(search);
@@ -301,7 +307,7 @@ export function UniversityProfilePage({ id, initialSearch }: { id: UniversityPro
                   return (
                     <article
                       className="profile-program-row"
-                      key={`${program.degree}:${program.name.en}:${program.year}:${program.language}:${program.department?.en ?? ""}`}
+                      key={"id" in program && typeof program.id === "string" ? program.id : `${program.degree}:${program.name.en}:${program.year}:${program.language}:${program.department?.en ?? ""}`}
                     >
                       <h3>
                         <a

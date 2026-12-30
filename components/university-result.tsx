@@ -5,7 +5,7 @@ import { copy } from "../data/content";
 import { isUniversityProfileId, universityProfileUrl } from "../data/university-profiles";
 import { mergeCatalogUrl, serializeFilterParams, type SearchParams } from "../lib/catalog-links";
 import { formatCatalogNumber } from "../lib/catalog-number";
-import type { DegreeId, UniversityId } from "../lib/search";
+import type { DegreeId, SearchIndex, UniversityId } from "../lib/search";
 import { UniversityCard, UniversityLogoBox } from "./university-card";
 
 const officialCatalogNote = tr(
@@ -21,6 +21,7 @@ const tierLabels: Record<UniversityTier, { label: string; className: string }> =
 };
 
 export function UniversityResult({
+  index,
   universityId,
   locale,
   children,
@@ -29,6 +30,7 @@ export function UniversityResult({
   totalCatalogPrograms = 0,
   params = {},
 }: {
+  index: SearchIndex;
   universityId: UniversityId;
   locale: Language;
   children: ReactNode;
@@ -39,7 +41,7 @@ export function UniversityResult({
 }) {
   // In directory grid view (no expanded programs below), render the full clean CSCA-style UniversityCard
   if (!children && !detail) {
-    return <UniversityCard universityId={universityId} locale={locale} params={params} />;
+    return <UniversityCard index={index} universityId={universityId} locale={locale} params={params} />;
   }
 
   const university: University = universities[universityId];
