@@ -17,6 +17,7 @@ export const filterKeys = [
   "intake",
   "scholarship",
   "selfFunded",
+  "from",
 ] as const;
 
 export type FilterKey = typeof filterKeys[number];

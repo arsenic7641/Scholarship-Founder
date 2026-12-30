@@ -29,6 +29,8 @@ export type University = {
   admissions?: string;
   description?: Translation;
   tiers?: readonly UniversityTier[];
+  emblem?: string;
+  cropWordmark?: boolean;
 };
 
 export const universities = {
@@ -39,6 +41,8 @@ export const universities = {
     website: "https://www.hust.edu.cn/",
     description: tr("Wuhan, Hubei", "Wuhan, Hubei", "湖北省武汉市"),
     tiers: ["985", "211", "double-first-class"] as const,
+    emblem: "/universities/hust-official-color.png",
+    cropWordmark: true,
   },
   whu: {
     name: tr("Wuhan University", "Wuhan University", "武汉大学"),
@@ -47,6 +51,7 @@ export const universities = {
     website: "https://www.whu.edu.cn/",
     description: tr("Wuhan, Hubei", "Wuhan, Hubei", "湖北省武汉市"),
     tiers: ["985", "211", "double-first-class"] as const,
+    emblem: "/universities/whu-official-emblem.png",
   },
   tsinghua: {
     name: tr("Tsinghua University", "Tsinghua University", "清华大学"),
@@ -54,6 +59,7 @@ export const universities = {
     acronym: "THU",
     website: "https://www.tsinghua.edu.cn/en/",
     tiers: ["985", "211", "double-first-class"] as const,
+    emblem: "/universities/tsinghua-emblem.svg",
   },
   fudan: {
     name: tr("Fudan University", "Fudan University", "复旦大学"),
@@ -61,6 +67,7 @@ export const universities = {
     acronym: "FDU",
     website: "https://www.fudan.edu.cn/en/",
     tiers: ["985", "211", "double-first-class"] as const,
+    emblem: "/universities/fudan-emblem.svg",
   },
   zhejiang: {
     name: tr("Zhejiang University", "Zhejiang University", "浙江大学"),
@@ -68,6 +75,7 @@ export const universities = {
     acronym: "ZJU",
     website: "https://www.zju.edu.cn/english/",
     tiers: ["985", "211", "double-first-class"] as const,
+    emblem: "/universities/zhejiang-emblem.svg",
   },
   yunnan: {
     name: tr("Yunnan University", "Yunnan University", "云南大学"),
@@ -75,6 +83,7 @@ export const universities = {
     acronym: "YNU",
     website: "https://english.ynu.edu.cn/",
     tiers: ["211", "double-first-class"] as const,
+    emblem: "/universities/yunnan-emblem.svg",
   },
   whut: {
     name: tr("Wuhan University of Technology", "Wuhan University of Technology", "武汉理工大学"),
@@ -83,6 +92,7 @@ export const universities = {
     website: "https://english.whut.edu.cn/",
     admissions: "https://ai.whut.edu.cn/english/edu/int/202506/t20250613_1332965.shtml",
     tiers: ["211", "double-first-class"] as const,
+    emblem: "/universities/whut-emblem.png",
   },
   cug: {
     name: tr("China University of Geosciences (Wuhan)", "China University of Geosciences (Wuhan)", "中国地质大学（武汉）"),
@@ -91,6 +101,7 @@ export const universities = {
     website: "https://en.cug.edu.cn/",
     admissions: "https://eniec.cug.edu.cn/admissions/CUG_Catalogue_of_Academic_Programs_for_Internation.htm",
     tiers: ["211", "double-first-class"] as const,
+    emblem: "/universities/cug-emblem.png",
   },
   ccnu: {
     name: tr("Central China Normal University", "Central China Normal University", "华中师范大学"),
@@ -99,6 +110,7 @@ export const universities = {
     website: "https://english.ccnu.edu.cn/",
     admissions: "https://is.ccnu.edu.cn/",
     tiers: ["211", "double-first-class"] as const,
+    emblem: "/universities/ccnu-emblem.svg",
   },
   hzau: {
     name: tr("Huazhong Agricultural University", "Huazhong Agricultural University", "华中农业大学"),
@@ -107,6 +119,7 @@ export const universities = {
     website: "https://en.hzau.edu.cn/",
     admissions: "https://ic.hzau.edu.cn/ADMISSIONS1/APPLICATION/How_to_Apply.htm",
     tiers: ["211", "double-first-class"] as const,
+    emblem: "/universities/hzau-emblem.svg",
   },
   zuel: {
     name: tr("Zhongnan University of Economics and Law", "Zhongnan University of Economics and Law", "中南财经政法大学"),
@@ -115,6 +128,7 @@ export const universities = {
     website: "https://english.zuel.edu.cn/",
     admissions: "https://ies-en.zuel.edu.cn/_upload/article/files/60/9a/bed9fbd847c2beaac75e47e36b8a/c651031b-ff65-4d29-b005-fb10935f9070.pdf",
     tiers: ["211", "double-first-class"] as const,
+    emblem: "/universities/zuel-emblem.gif",
   },
   wtu: {
     name: tr("Wuhan Textile University", "Wuhan Textile University", "武汉纺织大学"),
@@ -122,6 +136,7 @@ export const universities = {
     acronym: "WTU",
     website: "https://english.wtu.edu.cn/",
     admissions: "https://iec.wtu.edu.cn/info/1171/7031.htm",
+    emblem: "/universities/wtu-emblem.svg",
   },
   wit: {
     name: tr("Wuhan Institute of Technology", "Wuhan Institute of Technology", "武汉工程大学"),
@@ -129,6 +144,7 @@ export const universities = {
     acronym: "WIT",
     website: "https://www.wit.edu.cn/",
     admissions: "https://gjxy.wit.edu.cn/",
+    emblem: "/universities/wit-emblem.png",
   },
   hubu: {
     name: tr("Hubei University", "Hubei University", "湖北大学"),
@@ -136,6 +152,7 @@ export const universities = {
     acronym: "HUBU",
     website: "https://www.hubu.edu.cn/",
     admissions: "https://xxgk.hubu.edu.cn/info/1195/5842.htm",
+    emblem: "/universities/hubu-emblem.png",
   },
 } as const satisfies Record<string, University>;
 
