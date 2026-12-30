@@ -307,7 +307,7 @@ export function UniversityProfilePage({ id, initialSearch, publishedPrograms }: 
                   return (
                     <article
                       className="profile-program-row"
-                      key={`${program.degree}:${program.name.en}:${program.year}:${program.language}:${program.department?.en ?? ""}`}
+                      key={"id" in program && typeof program.id === "string" ? program.id : `${program.degree}:${program.name.en}:${program.year}:${program.language}:${program.department?.en ?? ""}`}
                     >
                       <h3>
                         <a
