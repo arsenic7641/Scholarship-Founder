@@ -61,6 +61,18 @@ test("preview search and program details share the existing catalog", async (t) 
   }
 });
 
+test("Phase 2 links keep the locale and search remembers its navigation context", async (t) => {
+  const get = await startApp(t);
+  const homepage = await (await get("/?lang=en")).text();
+  for (const section of ["scholarships", "notices", "guidance", "resources", "community"]) {
+    const link = "/" + section + "?lang=en";
+    assert.ok(homepage.includes('href="' + link + '"'), link);
+    assert.equal((await get(link)).status, 200, link);
+  }
+  const results = await (await get("/search?from=notices&lang=en")).text();
+  assert.match(results, /<a\b(?=[^>]*href="\/notices\?lang=en")(?=[^>]*aria-current="page")[^>]*>/);
+});
+
 test("V2 mode uses the published API, scopes admissions and never substitutes preview data", async (t) => {
   const cycle = "2027-2028";
   const evidence = {
@@ -70,7 +82,7 @@ test("V2 mode uses the published API, scopes admissions and never substitutes pr
   };
   const offer = {
     ...evidence, academic_cycle: cycle, myanmar_eligibility: "confirmed", lifecycle_status: "open",
-    pathway: "scholarship", program_id: "P100",
+    pathway: "scholarship", program_id: "P100", offer_id: "offer100", scholarship_id: "S1",
   };
   const tables = {
     universities: [{ ...evidence, name_en: "Huazhong University of Science and Technology", city: "Wuhan" }],
@@ -82,6 +94,7 @@ test("V2 mode uses the published API, scopes admissions and never substitutes pr
       { ...offer, program_id: "P1", academic_cycle: "2026-2027" },
       { ...offer, program_id: "P2", myanmar_eligibility: "pending" },
       { ...offer, program_id: "P3", lifecycle_status: "closed" }],
+    "program-funding": [{ program_id: "P100", match: "direct", offer_ids: ["offer100"], rule_source_urls: [] }],
     scholarships: [{ ...evidence, scholarship_id: "S1", name_en: "Test award" }],
     notices: [{ ...evidence, notice_id: "N1", title_en: "Test bulletin" }],
   };
@@ -89,6 +102,11 @@ test("V2 mode uses the published API, scopes admissions and never substitutes pr
   const api = createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
     const [,, version, resource] = url.pathname.split("/");
+    if (resource === "program-funding" &&
+        (url.searchParams.get("university_id") !== "U1" ||
+         url.searchParams.get("academic_cycle") !== cycle ||
+         url.searchParams.get("pathway") !== "scholarship" ||
+         url.searchParams.get("scholarship_id") !== "S1")) return res.writeHead(400).end();
     const data = tables[resource];
     if (failure || !data || version !== "v1") return res.writeHead(503).end();
     const offset = Number(url.searchParams.get("offset"));
@@ -107,7 +125,9 @@ test("V2 mode uses the published API, scopes admissions and never substitutes pr
   assert.equal((await (await get("/api/universities")).json()).items.length, 1);
   assert.equal((await (await get("/api/notices")).json()).items[0].title.en, "Test bulletin");
   assert.equal((await (await get("/api/scholarships")).json()).items[0].title.en, "Test award");
-  assert.match(await (await get("/?lang=en")).text(), /Test bulletin/);
+  const homepage = await (await get("/?lang=en")).text();
+  assert.match(homepage, /<a href="https:\/\/example\.org\/catalog">Test bulletin<\/a>/);
+  assert.ok(homepage.includes('href="/notices?lang=en"'));
   assert.match(await (await get("/universities/hust?lang=en")).text(), /Example program 100/);
   assert.match(await (await get("/search?scholarship=true&lang=en")).text(), /Example program 100/);
   tables.programs[0].publication_status = "draft";
@@ -118,6 +138,8 @@ test("V2 mode uses the published API, scopes admissions and never substitutes pr
   assert.equal(checked.programCount, 97);
   assert.ok(checked.programs.every((p) => !["P0", "P1", "P2", "P3"].includes(p.id)));
   assert.equal((await get("/api/admin/candidates")).status, 404);
+  tables["program-funding"].length = 0;
+  assert.equal((await (await get("/api/search?scholarship=true")).json()).totalExactPrograms, 0);
   tables.universities.length = 0;
   assert.deepEqual((await (await get("/api/search")).json()).exactGroups, []);
   assert.equal((await get("/universities/hust")).status, 404);
@@ -125,4 +147,54 @@ test("V2 mode uses the published API, scopes admissions and never substitutes pr
   failure = true;
   assert.equal((await get("/api/search")).status, 503);
   assert.match(await (await get("/search?lang=en")).text(), /temporarily unavailable/);
+});
+
+test("V2.1 keeps department labels distinct and requires evidence for inherited funding", async (t) => {
+  const cycle = "2027-2028";
+  const source = { academic_cycle: cycle, source_url: "https://example.org/rules" };
+  const verified = { university_id: "U1", verification_status: "verified", source };
+  const school = { ...verified, name_en: "Huazhong University of Science and Technology", city: "Wuhan" };
+  const shared = {
+    ...verified, academic_cycle: cycle, myanmar_eligibility: "confirmed", lifecycle_status: "open",
+    program_id: null, pathway: "scholarship", scholarship_id: "A", offer_id: "award",
+  };
+  const departments = ["North", "South"].map((name) => ({
+    ...verified, department_id: name, name_en: name + " school",
+  }));
+  const programs = departments.map((d, i) => ({
+    ...verified, program_id: "P" + i, program_name_en: "Test program", department_id: d.department_id,
+    degree_level: "Master", teaching_language: "English",
+  }));
+  const admissions = [shared, { ...shared, pathway: "self_funded", scholarship_id: null, offer_id: "fee" }];
+  const grant = { match: "degree", offer_ids: ["award"], rule_source_urls: [source.source_url] };
+  const matches = {
+    scholarship: [
+      { ...grant, program_id: "P0" },
+      { ...grant, program_id: "P1", rule_source_urls: [] },
+    ],
+    self_funded: programs.map(({ program_id }) => ({
+      program_id, match: "university", offer_ids: ["fee"], rule_source_urls: [source.source_url],
+    })),
+  };
+  const api = createServer((req, res) => {
+    const { pathname, searchParams } = new URL(req.url, "http://localhost");
+    res.setHeader("Content-Type", "application/json");
+    if (pathname === "/api/v1/universities/U1") return res.end(JSON.stringify({ ...school, departments }));
+    const items = {
+      "/api/v1/universities": [school], "/api/v1/programs": programs, "/api/v1/admissions": admissions,
+      "/api/v1/program-funding": matches[searchParams.get("pathway")],
+    }[pathname];
+    if (!items) return res.writeHead(404).end();
+    res.end(JSON.stringify({ items, total: items.length, offset: 0, limit: 100 }));
+  });
+  const port = await listen(api);
+  t.after(() => api.close());
+  const get = await startApp(t, "http://127.0.0.1:" + port);
+  const details = await (await get("/api/universities/hust")).json();
+  assert.deepEqual(details.programs.map((p) => p.department.en).sort(), ["North school", "South school"]);
+  const awards = await (await get("/api/search?scholarship=true")).json();
+  assert.deepEqual(awards.exactGroups[0].programs.map((p) => p.id), ["P0"]);
+  assert.equal((await (await get("/api/search?selfFunded=true")).json()).totalExactPrograms, 2);
+  matches.scholarship.length = 0;
+  assert.equal((await (await get("/api/search?scholarship=true")).json()).totalExactPrograms, 0);
 });
